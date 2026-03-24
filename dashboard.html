@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — Campaña Quishing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #080c10;
+      --surface:  #0d1117;
+      --border:   #1e2730;
+      --accent:   #00e5ff;
+      --accent2:  #ff4060;
+      --warn:     #ffb300;
+      --text:     #c9d1d9;
+      --muted:    #4a5568;
+      --green:    #39d353;
+      --mono:     'JetBrains Mono', monospace;
+      --sans:     'Space Grotesk', sans-serif;
+    }
+
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+
+    /* ── AUTH SCREEN ── */
+    #auth-screen {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .auth-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2.5rem 3rem;
+      border-radius: 4px;
+      text-align: center;
+      max-width: 360px;
+      width: 90%;
+    }
+
+    .auth-box h2 {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+
+    .auth-box p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+    }
+
+    .auth-input {
+      width: 100%;
+      background: #0a0f14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 1.2rem;
+      letter-spacing: 0.3em;
+      text-align: center;
+      padding: 0.8rem 1rem;
+      border-radius: 3px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .auth-input:focus { border-color: var(--accent); }
+
+    .auth-btn {
+      margin-top: 1rem;
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.7rem;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .auth-btn:hover { background: var(--accent); color: var(--bg); }
+
+    .auth-err {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--accent2);
+      min-height: 1rem;
+      margin-top: 0.5rem;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    #app { display: none; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .logo-dot {
+      width: 8px; height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    #live-clock { color: var(--text); }
+
+    .btn-refresh {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      padding: 0.4rem 0.9rem;
+      cursor: pointer;
+      border-radius: 3px;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+    .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    /* ── STATS ROW ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.2rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: var(--accent);
+    }
+
+    .stat-card.warn::before { background: var(--warn); }
+    .stat-card.green::before { background: var(--green); }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .stat-card.warn .stat-value { color: var(--warn); }
+    .stat-card.green .stat-value { color: var(--green); }
+
+    .stat-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+
+    /* ── BOTTOM GRID ── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 800px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── TABLE ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 0.9rem 1.3rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    thead th {
+      background: #0a0f14;
+      padding: 0.7rem 1rem;
+      text-align: left;
+      font-size: 0.62rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    tbody tr:hover { background: #0f1520; }
+    tbody tr:last-child { border-bottom: none; }
+
+    tbody td {
+      padding: 0.7rem 1rem;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .ip-badge {
+      background: rgba(0,229,255,0.06);
+      border: 1px solid rgba(0,229,255,0.15);
+      color: var(--accent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 3px;
+      font-size: 0.72rem;
+    }
+
+    .ua-cell {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+
+    .empty-row td {
+      text-align: center;
+      padding: 3rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .loading-row td {
+      text-align: center;
+      padding: 3rem;
+      color: var(--muted);
+      animation: blink 1.5s ease-in-out infinite;
+    }
+
+    /* ── QR PANEL ── */
+    .qr-section { display: flex; flex-direction: column; gap: 1rem; }
+
+    .qr-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.5rem;
+    }
+
+    .qr-container {
+      background: white;
+      display: inline-flex;
+      padding: 12px;
+      border-radius: 4px;
+      margin: 1rem auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    #qrcode canvas, #qrcode img {
+      display: block;
+    }
+
+    .qr-url-input {
+      width: 100%;
+      background: #0a0f14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: 3px;
+      outline: none;
+      margin-bottom: 0.6rem;
+      transition: border-color 0.2s;
+    }
+    .qr-url-input:focus { border-color: var(--accent); }
+
+    .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    .btn {
+      flex: 1;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      letter-spacing: 0.1em;
+      padding: 0.55rem 0.7rem;
+      cursor: pointer;
+      border-radius: 3px;
+      text-transform: uppercase;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { border-color: var(--accent); color: var(--accent); }
+    .btn.primary:hover { background: var(--accent); color: var(--bg); }
+
+    .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+    .btn.danger:hover { background: var(--accent2); color: white; }
+
+    .config-note {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      padding: 0.8rem;
+      background: #0a0f14;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      line-height: 1.6;
+    }
+
+    .config-note span { color: var(--warn); }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem; right: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 3px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      body { background: white !important; }
+      #auth-screen, header, .stats, .bottom-grid > *:last-child { display: none !important; }
+      .qr-print-area {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ════════════════════════════════════════
+       CONFIGURACIÓN — edita estos valores
+  ════════════════════════════════════════ -->
+  <script>
+    const CONFIG = {
+      supabaseUrl:     'https://ywvbqaenasugumflzspy.supabase.co',
+      supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3dmJxYWVuYXN1Z3VtZmx6c3B5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODIyMzMsImV4cCI6MjA4OTk1ODIzM30.b9khcMiz5VgXPJu_ADJkOlSxcRgJfYNshd78fOA78r4',
+      dashboardPin:    '3040',           // cambia este PIN
+      campaignId:      'campana-quishing-001',
+      trackingPageUrl: 'https://nicozz64.github.io/Quishing/'
+    };
+  </script>
+  <!-- ════════════════════════════════════════ -->
+
+  <!-- AUTH -->
+  <div id="auth-screen">
+    <div class="auth-box">
+      <h2>// Acceso restringido</h2>
+      <p>Ingresa el PIN de administrador</p>
+      <input id="pin-input" class="auth-input" type="password"
+             maxlength="8" placeholder="••••" autocomplete="off"
+             onkeydown="if(event.key==='Enter') checkPin()"/>
+      <button class="auth-btn" onclick="checkPin()">Acceder →</button>
+      <div class="auth-err" id="auth-err"></div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app">
+    <header>
+      <div class="logo">
+        <div class="logo-dot"></div>
+        Quishing Monitor
+      </div>
+      <div class="header-right">
+        <span id="live-clock"></span>
+        <span id="campaign-badge" style="color:var(--muted)">—</span>
+        <button class="btn-refresh" onclick="loadScans()">↻ Refresh</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Stats -->
+      <div class="stats">
+        <div class="stat-card warn">
+          <div class="stat-label">Total escaneos</div>
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-sub">usuarios que abrieron el QR</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">IPs únicas</div>
+          <div class="stat-value" id="stat-unique">—</div>
+          <div class="stat-sub">dispositivos distintos</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Último escaneo</div>
+          <div class="stat-value" style="font-size:1rem;margin-top:0.3rem" id="stat-last">—</div>
+          <div class="stat-sub" id="stat-last-ip">—</div>
+        </div>
+      </div>
+
+      <!-- Bottom grid -->
+      <div class="bottom-grid">
+
+        <!-- Table -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">// Registro de escaneos</span>
+            <span style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)" id="table-count"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Fecha / Hora</th>
+                  <th>IP</th>
+                  <th>User-Agent</th>
+                </tr>
+              </thead>
+              <tbody id="scans-tbody">
+                <tr class="loading-row"><td colspan="4">Cargando datos...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- QR + Config -->
+        <div class="qr-section">
+          <div class="qr-box panel">
+            <div class="panel-header">
+              <span class="panel-title">// QR de campaña</span>
+            </div>
+            <div style="padding:1.2rem">
+              <p style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-bottom:0.6rem">
+                URL que apuntará el QR:
+              </p>
+              <input id="qr-url" class="qr-url-input"
+                     placeholder="https://tu-usuario.github.io/tu-repo/"
+                     oninput="generateQR()"/>
+              <div class="qr-container">
+                <div id="qrcode"></div>
+              </div>
+              <div class="btn-group">
+                <button class="btn primary" onclick="printQR()">🖨 Imprimir QR</button>
+                <button class="btn" onclick="downloadQR()">↓ Descargar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-note">
+            <span>⚠ Recuerda</span> editar los campos <code>CONFIG</code> en ambos archivos HTML antes de subir a GitHub Pages.
+            <br/><br/>
+            La URL del QR debe apuntar a tu <code>index.html</code>, no a Kaspersky.
+          </div>
+
+          <button class="btn danger" onclick="exportCSV()" style="width:100%;padding:0.7rem">
+            ↓ Exportar CSV
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ─── Auth ───
+    function checkPin() {
+      const input = document.getElementById('pin-input').value;
+      if (input === CONFIG.dashboardPin) {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        init();
+      } else {
+        const err = document.getElementById('auth-err');
+        err.textContent = 'PIN incorrecto';
+        setTimeout(() => err.textContent = '', 2000);
+        document.getElementById('pin-input').value = '';
+      }
+    }
+
+    // ─── Clock ───
+    function updateClock() {
+      const el = document.getElementById('live-clock');
+      const now = new Date();
+      el.textContent = now.toLocaleString('es-EC', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        day: '2-digit', month: '2-digit', year: 'numeric'
+      });
+    }
+
+    // ─── Load scans from Supabase ───
+    let allScans = [];
+
+    async function loadScans() {
+      const tbody = document.getElementById('scans-tbody');
+      tbody.innerHTML = '<tr class="loading-row"><td colspan="4">Cargando...</td></tr>';
+
+      try {
+        const res = await fetch(
+          `${CONFIG.supabaseUrl}/rest/v1/scans?campaign_id=eq.${CONFIG.campaignId}&order=scanned_at.desc&limit=500`,
+          {
+            headers: {
+              'apikey': CONFIG.supabaseAnonKey,
+              'Authorization': `Bearer ${CONFIG.supabaseAnonKey}`
+            }
+          }
+        );
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        allScans = await res.json();
+        renderTable(allScans);
+        updateStats(allScans);
+
+      } catch(e) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="4" style="color:var(--accent2)">
+          Error: ${e.message}<br><span style="color:var(--muted);font-size:0.65rem">
+          Verifica que CONFIG tenga los datos correctos de Supabase</span>
+        </td></tr>`;
+      }
+    }
+
+    function renderTable(scans) {
+      const tbody = document.getElementById('scans-tbody');
+      document.getElementById('table-count').textContent = `${scans.length} registros`;
+
+      if (!scans.length) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="4">Sin escaneos registrados aún</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = scans.map((s, i) => {
+        const dt = new Date(s.scanned_at);
+        const fecha = dt.toLocaleString('es-EC', {
+          day:'2-digit', month:'2-digit', year:'numeric',
+          hour:'2-digit', minute:'2-digit', second:'2-digit'
+        });
+        const ua = parseUA(s.user_agent || '');
+        return `<tr>
+          <td style="color:var(--muted)">${i + 1}</td>
+          <td>${fecha}</td>
+          <td><span class="ip-badge">${s.ip || '—'}</span></td>
+          <td class="ua-cell" title="${s.user_agent || ''}">${ua}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function updateStats(scans) {
+      document.getElementById('stat-total').textContent = scans.length;
+      const unique = new Set(scans.map(s => s.ip)).size;
+      document.getElementById('stat-unique').textContent = unique;
+      document.getElementById('campaign-badge').textContent = CONFIG.campaignId;
+
+      if (scans.length > 0) {
+        const last = new Date(scans[0].scanned_at);
+        document.getElementById('stat-last').textContent = last.toLocaleString('es-EC', {
+          day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'
+        });
+        document.getElementById('stat-last-ip').textContent = `IP: ${scans[0].ip || '—'}`;
+      }
+    }
+
+    function parseUA(ua) {
+      if (!ua) return '—';
+      if (/iPhone|iPad/i.test(ua)) return '📱 iOS — ' + (ua.match(/CriOS|FxiOS|Safari/)?.[0] || 'Browser');
+      if (/Android/i.test(ua)) return '📱 Android — ' + (ua.match(/Chrome|Firefox|Samsung/)?.[0] || 'Browser');
+      if (/Windows/i.test(ua)) return '💻 Windows — ' + (ua.match(/Chrome|Firefox|Edge|Opera/)?.[0] || 'Browser');
+      if (/Mac OS X/i.test(ua)) return '💻 macOS — ' + (ua.match(/Chrome|Firefox|Safari|Edge/)?.[0] || 'Browser');
+      if (/Linux/i.test(ua)) return '🐧 Linux — ' + (ua.match(/Chrome|Firefox/)?.[0] || 'Browser');
+      return ua.substring(0, 60) + (ua.length > 60 ? '…' : '');
+    }
+
+    // ─── QR ───
+    let qrInstance = null;
+
+    function generateQR() {
+      const url = document.getElementById('qr-url').value.trim() || CONFIG.trackingPageUrl;
+      const container = document.getElementById('qrcode');
+      container.innerHTML = '';
+      qrInstance = new QRCode(container, {
+        text: url,
+        width: 200,
+        height: 200,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    }
+
+    function printQR() {
+      const canvas = document.querySelector('#qrcode canvas');
+      if (!canvas) return;
+      const url = document.getElementById('qr-url').value.trim() || CONFIG.trackingPageUrl;
+      const win = window.open('', '_blank', 'width=600,height=700');
+      win.document.write(`<!DOCTYPE html><html><head>
+        <title>QR — Campaña Quishing</title>
+        <style>
+          body { margin:0; display:flex; flex-direction:column; align-items:center;
+                 justify-content:center; min-height:100vh; background:white;
+                 font-family: monospace; }
+          .qr-print { padding: 32px; border: 2px solid #000; display:inline-block; }
+          img { display:block; }
+          p { font-size: 11px; color:#555; margin-top:12px; word-break:break-all; max-width:280px; text-align:center; }
+          h3 { margin-bottom: 8px; font-size:14px; }
+        </style>
+      </head><body>
+        <div class="qr-print">
+          <h3>⚠ Escanea este código QR</h3>
+          <img src="${canvas.toDataURL()}" width="220" height="220"/>
+          <p>${url}</p>
+        </div>
+      </body></html>`);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 500);
+    }
+
+    function downloadQR() {
+      const canvas = document.querySelector('#qrcode canvas');
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'qr-campana-quishing.png';
+      a.click();
+      showToast('QR descargado ✓');
+    }
+
+    // ─── Export CSV ───
+    function exportCSV() {
+      if (!allScans.length) { showToast('Sin datos para exportar'); return; }
+      const header = 'N,Fecha/Hora,IP,User-Agent,Campaña\n';
+      const rows = allScans.map((s, i) =>
+        `${i+1},"${s.scanned_at}","${s.ip || ''}","${(s.user_agent||'').replace(/"/g,"'")}","${s.campaign_id}"`
+      ).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `escaneos-${CONFIG.campaignId}-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      showToast('CSV exportado ✓');
+    }
+
+    // ─── Toast ───
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ─── Init ───
+    function init() {
+      updateClock();
+      setInterval(updateClock, 1000);
+      document.getElementById('qr-url').value = CONFIG.trackingPageUrl;
+      generateQR();
+      loadScans();
+      setInterval(loadScans, 30000); // auto-refresh cada 30s
+    }
+
+    // Enter en PIN
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && document.getElementById('auth-screen').style.display !== 'none') {
+        checkPin();
+      }
+    });
+  </script>
+</body>
+</html>

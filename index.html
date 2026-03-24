@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Redirigiendo...</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a0a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Courier New', monospace;
+      color: #e0e0e0;
+      overflow: hidden;
+    }
+
+    .container {
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .shield {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 1.5rem;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .shield svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+
+    .message {
+      font-size: 0.85rem;
+      color: #666;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+
+    .dots {
+      display: inline-flex;
+      gap: 6px;
+      margin-left: 4px;
+    }
+
+    .dot {
+      width: 5px;
+      height: 5px;
+      background: #444;
+      border-radius: 50%;
+      animation: blink 1.2s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { background: #444; }
+      40% { background: #888; }
+    }
+
+    .bar-wrap {
+      width: 200px;
+      margin: 0 auto;
+      height: 2px;
+      background: #1a1a1a;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar {
+      height: 100%;
+      background: #3a3a3a;
+      border-radius: 2px;
+      animation: fill 1.8s ease-in-out forwards;
+    }
+
+    @keyframes fill {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ════════════════════════════════════════
+       CONFIGURACIÓN — edita estos valores
+  ════════════════════════════════════════ -->
+  <script>
+    const CONFIG = {
+      supabaseUrl:     'postgresql://postgres:2Qr-Za$9n+++@db.ywvbqaenasugumflzspy.supabase.co:5432/postgres',       // ej: https://xyzabc.supabase.co
+      supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3dmJxYWVuYXN1Z3VtZmx6c3B5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODIyMzMsImV4cCI6MjA4OTk1ODIzM30.b9khcMiz5VgXPJu_ADJkOlSxcRgJfYNshd78fOA78r4',  // empieza con "eyJ..."
+      campaignId:      'campana-quishing-001',
+      redirectUrl:     'https://www.kaspersky.today/process/eu/q/64f216f3-d178-4d4b-8bd6-1dc2c9c54835'
+    };
+  </script>
+  <!-- ════════════════════════════════════════ -->
+
+  <div class="container">
+    <div class="shield">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 4L8 14V32C8 46 18 58 32 62C46 58 56 46 56 32V14L32 4Z"
+              stroke="#333" stroke-width="2" fill="#111"/>
+        <path d="M32 12L16 20V32C16 42 23 51 32 54C41 51 48 42 48 32V20L32 12Z"
+              stroke="#2a2a2a" stroke-width="1.5" fill="#0d0d0d"/>
+        <circle cx="32" cy="30" r="6" stroke="#3a3a3a" stroke-width="1.5"/>
+        <line x1="32" y1="36" x2="32" y2="42" stroke="#3a3a3a" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <p class="message">
+      Verificando enlace
+      <span class="dots">
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </span>
+    </p>
+
+    <div class="bar-wrap">
+      <div class="bar"></div>
+    </div>
+  </div>
+
+  <script>
+    (async function track() {
+      let ip = 'desconocida';
+
+      // 1. Obtener IP pública del visitante
+      try {
+        const res = await fetch('https://api64.ipify.org?format=json', { cache: 'no-store' });
+        const data = await res.json();
+        ip = data.ip || 'desconocida';
+      } catch (_) { /* silencioso */ }
+
+      // 2. Registrar en Supabase
+      try {
+        await fetch(`${CONFIG.supabaseUrl}/rest/v1/scans`, {
+          method: 'POST',
+          headers: {
+            'Content-Type':  'application/json',
+            'apikey':        CONFIG.supabaseAnonKey,
+            'Authorization': `Bearer ${CONFIG.supabaseAnonKey}`,
+            'Prefer':        'return=minimal'
+          },
+          body: JSON.stringify({
+            ip,
+            user_agent:  navigator.userAgent,
+            campaign_id: CONFIG.campaignId,
+            scanned_at:  new Date().toISOString()
+          })
+        });
+      } catch (_) { /* silencioso — redirigimos igual */ }
+
+      // 3. Redirigir a la página de Kaspersky tras breve pausa visual
+      setTimeout(() => {
+        window.location.replace(CONFIG.redirectUrl);
+      }, 1800);
+    })();
+  </script>
+</body>
+</html>
